@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flappy Creature - Edición Neón</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-glow: #00f2ff;
+            --secondary-glow: #ff00c1;
+            --solana-glow: #9945ff;
+            --solana-green: #14f195;
+            --dark-bg: #0d032a;
+            --text-color: #f0f0f0;
+            --danger-glow: #ff3333;
+            --withdraw-glow: #f5a623;
+        }
+
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background-color: var(--dark-bg);
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        #game-container {
+            width: 100vw; height: 100vh; position: relative;
+            overflow: hidden; cursor: pointer; transition: transform 0.1s ease-in-out;
+        }
+
+        canvas { display: block; width: 100%; height: 100%; z-index: 1; }
+
+        .ui-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, rgba(13, 3, 42, 0.8) 0%, rgba(13, 3, 42, 0.95) 100%);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            text-align: center; padding: 20px; box-sizing: border-box; backdrop-filter: blur(5px);
+            z-index: 10; opacity: 0; visibility: hidden;
+            transition: opacity 0.5s ease; transform: scale(1.1);
+        }
+        .ui-screen.visible { opacity: 1; visibility: visible; transform: scale(1); transition: opacity 0.5s ease, transform 0.5s ease; }
+        
+        #main-menu-character {
+            width: 150px; height: 150px; margin-bottom: 20px;
+            filter: drop-shadow(0 0 20px var(--primary-glow));
+            animation: character-bob 3s ease-in-out infinite;
+        }
+        @keyframes character-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+
+        .btn {
+            font-family: 'Bungee', cursive; background: transparent; color: var(--text-color);
+            padding: 15px 30px; border: 2px solid var(--primary-glow); border-radius: 50px;
+            cursor: pointer; font-size: 1.1rem; text-transform: uppercase;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 10px var(--primary-glow), inset 0 0 10px var(--primary-glow);
+            margin-top: 10px; text-shadow: 0 0 5px var(--primary-glow);
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+        }
+        .btn .icon { width: 24px; height: 24px; }
+        .btn:hover {
+            background-color: var(--primary-glow); color: var(--dark-bg);
+            box-shadow: 0 0 25px var(--primary-glow), 0 0 10px var(--primary-glow) inset;
+            transform: scale(1.05) translateY(-5px);
+        }
+        .btn-secondary { border-color: var(--secondary-glow); box-shadow: 0 0 10px var(--secondary-glow), inset 0 0 10px var(--secondary-glow); text-shadow: 0 0 5px var(--secondary-glow); }
+        .btn-secondary:hover { background-color: var(--secondary-glow); box-shadow: 0 0 25px var(--secondary-glow), 0 0 10px var(--secondary-glow) inset; }
+        .btn-swap { border-color: var(--solana-glow); box-shadow: 0 0 10px var(--solana-glow), inset 0 0 10px var(--solana-glow); text-shadow: 0 0 5px var(--solana-glow); }
+        .btn-swap:hover { background-color: var(--solana-glow); box-shadow: 0 0 25px var(--solana-glow), 0 0 10px var(--solana-glow) inset; }
+        .btn-referral { border-color: var(--solana-green); box-shadow: 0 0 10px var(--solana-green), inset 0 0 10px var(--solana-green); text-shadow: 0 0 5px var(--solana-green); }
+        .btn-referral:hover { background-color: var(--solana-green); color: var(--dark-bg); box-shadow: 0 0 25px var(--solana-green), 0 0 10px var(--solana-green) inset; }
+        .btn-withdraw { border-color: var(--withdraw-glow); box-shadow: 0 0 10px var(--withdraw-glow), inset 0 0 10px var(--withdraw-glow); text-shadow: 0 0 5px var(--withdraw-glow); }
+        .btn-withdraw:hover { background-color: var(--withdraw-glow); color: var(--dark-bg); box-shadow: 0 0 25px var(--withdraw-glow), 0 0 10px var(--withdraw-glow) inset; }
+
+
+        .title {
+            font-family: 'Bungee', cursive; font-size: clamp(2.5rem, 10vw, 5rem); margin-bottom: 0;
+            color: var(--text-color);
+            text-shadow: 0 0 5px #fff, 0 0 10px #fff, 0 0 20px var(--primary-glow), 0 0 30px var(--primary-glow), 0 0 40px var(--primary-glow);
+            animation: title-flicker 4s ease-in-out infinite;
+        }
+        @keyframes title-flicker { 0%, 18%, 22%, 25%, 53%, 57%, 100% { text-shadow: 0 0 5px #fff, 0 0 10px #fff, 0 0 20px var(--primary-glow), 0 0 30px var(--primary-glow); } 20%, 24%, 55% { text-shadow: none; } }
+        
+        /* HUD and Powerups */
+        #game-hud { position: absolute; top: 0; left: 0; width: 100%; padding: 15px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 5; opacity: 0; transition: opacity 0.5s ease; pointer-events: none; color: white; font-family: 'Bungee', cursive; }
+        .hud-item { display: flex; align-items: center; font-size: clamp(1.5rem, 4vw, 2rem); text-shadow: 0 0 5px var(--primary-glow), 0 0 10px var(--primary-glow); }
+        #hud-lives .heart { color: var(--danger-glow); text-shadow: 0 0 8px var(--danger-glow); font-size: clamp(1.5rem, 4vw, 2.2rem); margin-left: 5px; }
+        #hud-score { position: absolute; left: 50%; top: 15px; transform: translateX(-50%); font-size: clamp(2.5rem, 8vw, 4rem); }
+        #powerup-hud { display: flex; flex-direction: column; gap: 10px; pointer-events: all; }
+        .powerup-icon { background-color: rgba(0,0,0,0.5); border-radius: 50%; width: 50px; height: 50px; display: flex; justify-content: center; align-items: center; font-size: 24px; border: 2px solid; position: relative; overflow: hidden; }
+        .powerup-icon .cooldown { position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(255,255,255,0.5); transition: height 0.1s linear; }
+
+        /* Main Menu Redesign */
+        #main-menu-layout { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 1200px; }
+        #main-menu-content { display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 20px; width: 100%; flex-wrap: wrap; }
+        #balance-panel { background: rgba(0,0,0,0.3); border: 1px solid var(--solana-glow); border-radius: 15px; padding: 25px; text-align: left; box-shadow: 0 0 15px var(--solana-glow) inset; }
+        .balance-item { margin-bottom: 20px; } .balance-item:last-child { margin-bottom: 0; }
+        .balance-label { font-size: 0.9rem; color: #ccc; text-transform: uppercase; letter-spacing: 1px; }
+        .balance-value { font-family: 'Bungee'; font-size: 1.8rem; }
+        #balance-points { color: var(--primary-glow); text-shadow: 0 0 8px var(--primary-glow); }
+        #balance-solana { color: var(--solana-green); text-shadow: 0 0 8px var(--solana-green); }
+        #main-menu-center { display: flex; flex-direction: column; align-items: center; }
+        #main-menu-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+
+        /* Generic Content Box */
+        .content-box { background: rgba(13, 3, 42, 0.9); border-radius: 20px; padding: 30px; max-width: 500px; width: 90%; }
+        .content-box input { font-family: 'Orbitron', sans-serif; font-size: 1rem; background: rgba(0,0,0,0.5); border-radius: 10px; color: var(--text-color); width: 100%; padding: 10px; margin: 10px 0; }
+        
+        #swap-screen .content-box { border: 2px solid var(--solana-glow); box-shadow: 0 0 25px rgba(153, 69, 255, 0.5); }
+        #swap-input { border: 2px solid var(--primary-glow); box-shadow: 0 0 10px var(--primary-glow) inset; }
+        #swap-output { font-size: 1.5rem; color: var(--solana-green); text-shadow: 0 0 8px var(--solana-green); }
+
+        #referral-screen .content-box { border: 2px solid var(--solana-green); box-shadow: 0 0 25px rgba(20, 241, 149, 0.5); }
+        #referral-code-display { background: rgba(0,0,0,0.4); padding: 15px; border-radius: 10px; font-family: 'Bungee'; letter-spacing: 2px; color: var(--primary-glow); cursor: pointer; border: 1px dashed var(--primary-glow); }
+        #referral-input { border: 2px solid var(--solana-green); box-shadow: 0 0 10px var(--solana-green) inset; }
+
+        #withdraw-screen .content-box { border: 2px solid var(--withdraw-glow); box-shadow: 0 0 25px rgba(245, 166, 35, 0.5); }
+        #withdraw-amount, #withdraw-address { border: 1px solid var(--withdraw-glow); }
+
+
+        /* Shop Styles */
+        .shop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 24px; width: 100%; max-width: 900px; padding: 20px; max-height: 70vh; overflow-y: auto; }
+        .shop-grid::-webkit-scrollbar { width: 8px; } .shop-grid::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); border-radius: 4px; } .shop-grid::-webkit-scrollbar-thumb { background-color: var(--primary-glow); border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
+        .character-card { background-color: rgba(0,0,0,0.4); border: 2px solid var(--secondary-glow); border-radius: 12px; box-shadow: 0 0 10px var(--secondary-glow), inset 0 0 10px var(--secondary-glow); padding: 20px 15px; transition: all 0.3s ease; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+        .character-card:hover { transform: translateY(-5px) scale(1.03); box-shadow: 0 0 20px var(--secondary-glow), inset 0 0 15px var(--secondary-glow); }
+        .character-card.selected { border-color: var(--primary-glow); box-shadow: 0 0 20px var(--primary-glow), inset 0 0 15px var(--primary-glow); transform: scale(1.05); }
+        .character-card img { width: 80px; height: 80px; object-fit: contain; margin-bottom: 10px; filter: drop-shadow(0 0 10px #fff); }
+        .character-card .char-name { font-family: 'Bungee', cursive; font-size: 1.1rem; color: var(--text-color); text-shadow: 0 0 3px var(--secondary-glow); margin-bottom: 5px; }
+        .character-card .ability-desc { font-size: 0.8rem; color: #ccc; min-height: 50px; text-align: center; }
+        .shop-btn { font-family: 'Orbitron', sans-serif; font-weight: bold; font-size: 0.9rem; padding: 8px 16px; border-radius: 20px; cursor: pointer; border: 1px solid; transition: all 0.3s ease; background: transparent; width: 100%; margin-top: auto; }
+        .shop-btn.select { color: var(--primary-glow); border-color: var(--primary-glow); box-shadow: 0 0 5px var(--primary-glow), inset 0 0 5px var(--primary-glow); } .shop-btn.select:hover { background: var(--primary-glow); color: var(--dark-bg); }
+        .shop-btn.buy { color: var(--secondary-glow); border-color: var(--secondary-glow); box-shadow: 0 0 5px var(--secondary-glow), inset 0 0 5px var(--secondary-glow); } .shop-btn.buy:hover { background: var(--secondary-glow); color: var(--dark-bg); }
+        .shop-btn.selected, .shop-btn:disabled { color: #888; border-color: #555; box-shadow: none; cursor: not-allowed; background: rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Game HUD -->
+        <div id="game-hud">
+            <div id="powerup-hud"></div>
+            <div id="hud-coins" class="hud-item">💰 0</div>
+            <div id="hud-score" class="hud-item">0</div>
+            <div id="hud-lives" class="hud-item"></div>
+        </div>
+
+        <!-- Main Menu Screen -->
+        <div id="main-menu" class="ui-screen">
+            <div id="main-menu-layout">
+                <h1 class="title">Flappy Creature</h1>
+                <div id="main-menu-content">
+                    <div id="balance-panel">
+                         <div class="balance-item"><div class="balance-label">Puntos Totales</div><div id="balance-points" class="balance-value">0</div></div>
+                         <div class="balance-item"><div class="balance-label">Monedas</div><div id="balance-coins" class="balance-value">0 💰</div></div>
+                         <div class="balance-item"><div class="balance-label">Balance Solana</div><div id="balance-solana" class="balance-value">0.0000 SOL</div></div>
+                    </div>
+                    <div id="main-menu-center">
+                        <img id="main-menu-character" src="" alt="Selected Character">
+                        <button id="play-button" class="btn" style="font-size: 1.5rem; padding: 15px 40px;">Jugar</button>
+                    </div>
+                     <div id="main-menu-buttons">
+                       <button id="shop-button" class="btn btn-secondary">Tienda</button>
+                       <button id="swap-button" class="btn btn-swap">Swap</button>
+                       <button id="referral-button" class="btn btn-referral">Referidos</button>
+                       <button id="withdraw-button" class="btn btn-withdraw">Retirar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Other Screens -->
+        <div id="game-over-screen" class="ui-screen">
+            <h1 class="title">Game Over</h1>
+            <p class="text-3xl mb-2">Puntuación Final: <span id="final-score">0</span></p>
+            <p class="text-2xl mb-4">Monedas Ganadas: <span id="coins-earned">0</span> 💰</p>
+            <button id="restart-button" class="btn">Reintentar</button>
+            <button id="back-to-menu-button" class="btn btn-secondary">Menú</button>
+        </div>
+        <div id="shop-screen" class="ui-screen">
+            <h1 class="title">Tienda</h1>
+            <p class="mb-4 text-2xl">Tus Monedas: <span id="shop-coins">0</span> 💰</p>
+            <div id="shop-grid" class="shop-grid"></div>
+            <button id="shop-back-button" class="btn btn-secondary">Volver</button>
+        </div>
+        <div id="swap-screen" class="ui-screen">
+            <div class="content-box">
+                <h1 class="title" style="font-size: 3rem; text-shadow: 0 0 20px var(--solana-glow);">Modo Swap</h1>
+                <p class="text-lg mb-2 text-gray-300">Convierte tus puntos en Solana</p>
+                <div class="my-6">
+                    <div class="balance-label">Puntos Disponibles</div>
+                    <div id="swap-points-balance" class="balance-value text-2xl" style="color: var(--primary-glow)">0</div>
+                </div>
+                <p class="text-md mb-4 text-gray-400">Tasa: 300 Puntos = 0.001 SOL</p>
+                <input type="number" id="swap-input" class="text-2xl" placeholder="0" min="0">
+                <p class="text-lg mb-4">Recibirás: <span id="swap-output">0.0000 SOL</span></p>
+                <button id="execute-swap-button" class="btn btn-swap w-full">Realizar Swap</button>
+                <button id="swap-back-button" class="btn btn-secondary w-full" style="font-size: 1rem; padding: 10px 20px;">Volver</button>
+            </div>
+        </div>
+        
+        <div id="referral-screen" class="ui-screen">
+            <div class="content-box">
+                <h1 class="title" style="font-size: 3rem; text-shadow: 0 0 20px var(--solana-green);">Sistema de Referidos</h1>
+                <p class="text-lg mb-4 text-gray-300">Invita a un amigo y ambos ganan</p>
+                <div class="my-6 text-center">
+                    <div class="balance-label">Tu Código de Referido</div>
+                    <div id="referral-code-display" title="Click para copiar">ABC-123</div>
+                    <p id="copy-feedback" class="text-sm text-green-400 h-4 mt-1"></p>
+                </div>
+                <p class="text-md my-4 text-gray-400">¿Tienes un código? ¡Ingrésalo para ganar 100 💰!</p>
+                <input type="text" id="referral-input" placeholder="ABC-123">
+                <button id="submit-referral-button" class="btn btn-referral w-full">Canjear Código</button>
+                <button id="referral-back-button" class="btn btn-secondary w-full" style="font-size: 1rem; padding: 10px 20px;">Volver</button>
+            </div>
+        </div>
+
+        <div id="withdraw-screen" class="ui-screen">
+            <div class="content-box">
+                <h1 class="title" style="font-size: 3rem; text-shadow: 0 0 20px var(--withdraw-glow);">Retirar SOL</h1>
+                <p class="text-lg mb-4 text-gray-300">Transfiere tu balance a tu billetera</p>
+                <div class="my-6">
+                    <div class="balance-label">Balance Disponible</div>
+                    <div id="withdraw-sol-balance" class="balance-value text-2xl" style="color: var(--solana-green);">0.0000 SOL</div>
+                </div>
+                <div class="text-left w-full">
+                    <label for="withdraw-amount" class="balance-label">Monto a retirar</label>
+                    <input type="number" id="withdraw-amount" placeholder="0.0000" min="0">
+                </div>
+                <div class="text-left w-full">
+                    <label for="withdraw-address" class="balance-label">Dirección de Billetera Solana</label>
+                    <input type="text" id="withdraw-address" placeholder="Ej: 8W...abC">
+                </div>
+                <button id="execute-withdraw-button" class="btn btn-withdraw w-full">Retirar Fondos</button>
+                <button id="withdraw-back-button" class="btn btn-secondary w-full" style="font-size: 1rem; padding: 10px 20px;">Volver</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Canvas and UI Elements ---
+        const canvas = document.getElementById('gameCanvas'); const ctx = canvas.getContext('2d');
+        const gameContainer = document.getElementById('game-container');
+        const mainMenu = document.getElementById('main-menu');
+        const mainMenuCharacter = document.getElementById('main-menu-character');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const shopScreen = document.getElementById('shop-screen');
+        const swapScreen = document.getElementById('swap-screen');
+        const referralScreen = document.getElementById('referral-screen');
+        const withdrawScreen = document.getElementById('withdraw-screen');
+        
+        const playButton = document.getElementById('play-button');
+        const shopButton = document.getElementById('shop-button');
+        const swapButton = document.getElementById('swap-button');
+        const referralButton = document.getElementById('referral-button');
+        const withdrawButton = document.getElementById('withdraw-button');
+        const restartButton = document.getElementById('restart-button');
+        const backToMenuButton = document.getElementById('back-to-menu-button');
+        const shopBackButton = document.getElementById('shop-back-button');
+        const swapBackButton = document.getElementById('swap-back-button');
+        const executeSwapButton = document.getElementById('execute-swap-button');
+        const referralBackButton = document.getElementById('referral-back-button');
+        const referralCodeDisplay = document.getElementById('referral-code-display');
+        const referralInput = document.getElementById('referral-input');
+        const submitReferralButton = document.getElementById('submit-referral-button');
+        const copyFeedback = document.getElementById('copy-feedback');
+        const withdrawBackButton = document.getElementById('withdraw-back-button');
+        const executeWithdrawButton = document.getElementById('execute-withdraw-button');
+        
+        const gameHud = document.getElementById('game-hud');
+        const hudScore = document.getElementById('hud-score');
+        const hudCoins = document.getElementById('hud-coins');
+        const hudLives = document.getElementById('hud-lives');
+        const powerupHud = document.getElementById('powerup-hud');
+
+        const finalScoreDisplay = document.getElementById('final-score');
+        const coinsEarnedDisplay = document.getElementById('coins-earned');
+        const menuCoinsDisplay = document.getElementById('balance-coins');
+        const shopCoinsDisplay = document.getElementById('shop-coins');
+        const shopGrid = document.getElementById('shop-grid');
+        
+        const balancePointsDisplay = document.getElementById('balance-points');
+        const balanceSolanaDisplay = document.getElementById('balance-solana');
+        const swapPointsBalanceDisplay = document.getElementById('swap-points-balance');
+        const swapInput = document.getElementById('swap-input');
+        const swapOutput = document.getElementById('swap-output');
+        const withdrawSolBalance = document.getElementById('withdraw-sol-balance');
+        const withdrawAmountInput = document.getElementById('withdraw-amount');
+        const withdrawAddressInput = document.getElementById('withdraw-address');
+
+
+        // --- Game State Variables ---
+        let bird, pipes, score, coinsThisRun, gravity, lift, pipeSpeed, gameState, lives;
+        let animationFrameId, particles = [], backgroundLayers = [], collectibleCoins = [], powerUps = [];
+        let birdWidth, birdHeight, pipeWidth, gap;
+
+        // --- Character and Player Data ---
+        const characters = [
+            { id: 'pip', name: 'Pip', price: 0, src: 'https://i.postimg.cc/8kWGrYPd/b8918c08-90e4-4238-8fb8-7f94559a2879-removebg-preview.png', ability: 'Tanque', description: 'Empieza cada partida con 4 vidas en lugar de 3.' },
+            { id: 'fenix', name: 'Fénix', price: 25, src: 'https://i.postimg.cc/prMgZ2Xf/816f6062-6bff-4fcd-90fc-cd0a3feabfca-removebg-preview.png', ability: 'Anotador', description: 'Gana 2 puntos por cada tubería superada.' },
+            { id: 'sylva', name: 'Sylva', price: 50, src: 'https://i.postimg.cc/JnR1rcjV/2ea20e0a-2de8-4eaf-a736-638a39b3fa8e-removebg-preview.png', ability: 'Recolectora', description: 'Un aura magnética atrae las monedas cercanas.' },
+            { id: 'sombra', name: 'Sombra', price: 100, src: 'https://i.postimg.cc/05mLWJS7/unnamed-removebg-preview-4.png', ability: 'Fase', description: 'Pulsa [F] para volverte invulnerable por 2s (30s cooldown).' }
+        ];
+        let characterImages = {};
+        let playerData = {
+            coins: 0, unlockedCharacters: ['pip'], selectedCharacter: 'pip',
+            totalScore: 0, solanaBalance: 0, referralCode: '', usedReferral: false
+        };
+        
+        // --- Player Active Effects ---
+        let activeEffects = {
+            shield: false, scoreMultiplier: 1, magnet: false,
+            scoreMultiplierTimer: 0, magnetTimer: 0, phaseCooldown: 0, isPhasing: false,
+        };
+        const PHASE_COOLDOWN_MAX = 1800; // 30s at 60fps
+
+        // --- DATA & PRELOADING ---
+        function generateReferralCode() { return `FLAP-${Math.random().toString(36).substring(2, 8).toUpperCase()}`; }
+        
+        function loadPlayerData() {
+            const savedData = localStorage.getItem('flappyCreatureNeonData');
+            if (savedData) {
+                const parsed = JSON.parse(savedData);
+                playerData = { ...playerData, ...parsed };
+            }
+            if (!playerData.unlockedCharacters || playerData.unlockedCharacters.length === 0) {
+                playerData.unlockedCharacters = ['pip'];
+                playerData.selectedCharacter = 'pip';
+            }
+             if (!playerData.referralCode) {
+                playerData.referralCode = generateReferralCode();
+            }
+            savePlayerData();
+        }
+        function savePlayerData() { localStorage.setItem('flappyCreatureNeonData', JSON.stringify(playerData)); }
+        
+        function preloadImages(callback) {
+            let loaded = 0;
+            const total = characters.length;
+            if (total === 0) { callback(); return; }
+            characters.forEach(char => {
+                const img = new Image(); img.src = char.src;
+                img.onload = () => { characterImages[char.id] = img; if (++loaded === total) callback(); };
+                img.onerror = () => {
+                     console.error(`Failed to load ${char.name}`);
+                     const placeholder = new Image();
+                     placeholder.src = `https://placehold.co/80x80/FF00C1/FFFFFF?text=${char.name[0]}`;
+                     placeholder.onload = () => { characterImages[char.id] = placeholder; if (++loaded === total) callback(); }
+                };
+            });
+        }
+
+        // --- CORE GAME MECHANICS ---
+        class Particle { constructor(x, y, color, size, speed) { this.x = x; this.y = y; this.color = color; this.size = Math.random() * size + 2; this.speedX = (Math.random() - 0.5) * speed; this.speedY = (Math.random() - 0.5) * speed; this.life = 100; } update() { this.x += this.speedX; this.y += this.speedY; this.life -= 2; if (this.size > 0.2) this.size -= 0.1; } draw() { ctx.fillStyle = this.color; ctx.globalAlpha = this.life / 100; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; } }
+        function handleParticles() { for (let i = particles.length - 1; i >= 0; i--) { particles[i].update(); particles[i].draw(); if (particles[i].life <= 0) particles.splice(i, 1); } }
+        function createParticles(x, y, color, count = 10, size = 5, speed = 3) { for (let i = 0; i < count; i++) particles.push(new Particle(x, y, color, size, speed)); }
+        
+        function resizeCanvas() {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            const scale = Math.min(canvas.width / 500, canvas.height / 800);
+            birdWidth = 65 * scale; birdHeight = 65 * scale;
+            pipeWidth = 100 * scale; gap = 240 * scale;
+            lift = -10.5 * scale; gravity = 0.5 * scale; pipeSpeed = 3.5 * scale;
+            createBackground();
+        }
+        
+        function createBackground() {
+             backgroundLayers = [ { speed: 0.1, items: [], draw: drawStars }, { speed: 0.2, items: [], draw: drawDistantMountains }, { speed: 0.4, items: [], draw: drawCityscape }, ];
+            backgroundLayers.forEach(layer => { for (let i = 0; i < 20; i++) { layer.items.push({ x: Math.random() * canvas.width * 2, y: Math.random() * canvas.height, size: Math.random() }); } });
+        }
+
+        function drawBackground() {
+            ctx.fillStyle = '#0d032a'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            backgroundLayers.forEach(layer => layer.draw(layer));
+        }
+
+        function moveLayer(layer) { layer.items.forEach(item => { item.x -= layer.speed * pipeSpeed * 0.5; if (item.x < -canvas.width) item.x += canvas.width * 2; }); }
+        function drawStars(layer) { moveLayer(layer); layer.items.forEach(item => { ctx.fillStyle = `rgba(255, 255, 255, ${item.size * 0.8})`; ctx.fillRect(item.x, item.y, item.size * 2, item.size * 2); }); }
+        function drawDistantMountains(layer) { moveLayer(layer); ctx.fillStyle = '#1a093a'; ctx.beginPath(); ctx.moveTo(0, canvas.height); layer.items.forEach(item => { ctx.lineTo(item.x, canvas.height - item.size * 200 - 100); }); ctx.lineTo(canvas.width, canvas.height); ctx.closePath(); ctx.fill(); }
+        function drawCityscape(layer) { moveLayer(layer); layer.items.forEach(item => { const height = item.size * (canvas.height * 0.4) + 50; const width = item.size * 80 + 20; ctx.fillStyle = '#2c125c'; ctx.fillRect(item.x, canvas.height - height, width, height); ctx.fillStyle = `rgba(255, 0, 193, ${item.size * 0.5})`; if(Math.random() > 0.5) ctx.fillRect(item.x + 5, canvas.height - height + 10, 5, 5); }); }
+
+
+        function gameInit() {
+            bird = { x: canvas.width * 0.2, y: canvas.height / 2, velocity: 0, angle: 0, rotation: 0, image: characterImages[playerData.selectedCharacter] };
+            pipes = []; collectibleCoins = []; powerUps = [];
+            score = 0; coinsThisRun = 0;
+            
+            activeEffects.shield = false;
+            activeEffects.magnet = playerData.selectedCharacter === 'sylva';
+            activeEffects.scoreMultiplier = (playerData.selectedCharacter === 'fenix') ? 2 : 1;
+            activeEffects.phaseCooldown = 0;
+            activeEffects.isPhasing = false;
+            activeEffects.magnetTimer = 0;
+            activeEffects.scoreMultiplierTimer = 0;
+            lives = (playerData.selectedCharacter === 'pip') ? 4 : 3;
+
+            pipes.push(generatePipeSet());
+            updateHud();
+        }
+
+        function showScreen(screen) {
+            document.querySelectorAll('.ui-screen').forEach(s => s.classList.remove('visible'));
+            gameHud.style.opacity = '0';
+            if (screen !== 'game') { document.getElementById(screen).classList.add('visible'); }
+            
+            if (screen === 'main-menu') { gameState = 'menu'; mainMenuCharacter.src = characterImages[playerData.selectedCharacter].src; updateAllDisplays(); } 
+            else if (screen === 'shop-screen') { renderShop(); }
+            else if (screen === 'swap-screen') { renderSwapScreen(); }
+            else if (screen === 'referral-screen') { renderReferralScreen(); }
+            else if (screen === 'withdraw-screen') { renderWithdrawScreen(); }
+            else if (screen === 'game') { gameState = 'playing'; gameHud.style.opacity = '1'; }
+        }
+
+        function jump() { if (gameState === 'playing') { bird.velocity = lift; createParticles(bird.x, bird.y, `rgba(0, 242, 255, 0.7)`, 8, 5, 2); } }
+
+        // --- DRAWING FUNCTIONS ---
+        function drawPipes() { for (let p of pipes) { const gradient = ctx.createLinearGradient(p.x, 0, p.x + pipeWidth, 0); gradient.addColorStop(0, '#ff00c1'); gradient.addColorStop(0.5, '#4800ff'); gradient.addColorStop(1, '#00f2ff'); ctx.fillStyle = gradient; ctx.fillRect(p.x, 0, pipeWidth, p.y); ctx.fillRect(p.x, p.y + gap, pipeWidth, canvas.height - p.y - gap); ctx.fillStyle = "rgba(0, 0, 0, 0.4)"; ctx.fillRect(p.x + 10, 0, pipeWidth - 20, p.y); ctx.fillRect(p.x + 10, p.y + gap, pipeWidth - 20, canvas.height - p.y - gap); ctx.strokeStyle = `rgba(255,255,255,0.8)`; ctx.lineWidth = 4; ctx.strokeRect(p.x, 0, pipeWidth, p.y); ctx.strokeRect(p.x, p.y + gap, pipeWidth, canvas.height - p.y - gap); } }
+        
+        function drawBird() {
+             ctx.save();
+            ctx.translate(bird.x, bird.y);
+            if (gameState === 'dying') { bird.rotation += 0.2; ctx.rotate(bird.rotation); } 
+            else { ctx.rotate(bird.angle); }
+            
+            ctx.shadowColor = 'rgba(0, 242, 255, 0.8)'; ctx.shadowBlur = 15;
+            if(activeEffects.isPhasing || (gameState === 'dying' && Math.floor(Date.now() / 100) % 2 === 0)) {
+                ctx.globalAlpha = 0.5;
+            }
+            ctx.drawImage(bird.image, -birdWidth / 2, -birdHeight / 2, birdWidth, birdHeight);
+            ctx.restore();
+        }
+        function drawCoins() { for (const coin of collectibleCoins) { ctx.save(); ctx.fillStyle = 'gold'; ctx.strokeStyle = 'darkgoldenrod'; ctx.lineWidth = 2; ctx.shadowColor = 'yellow'; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(coin.x, coin.y, coin.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore(); } }
+        
+        function drawPowerUps() {
+            powerUps.forEach(p => {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.fillStyle = p.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+                ctx.shadowColor = p.color; ctx.shadowBlur = 15;
+                ctx.beginPath(); ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+                ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#fff'; ctx.font = `${p.radius}px Bungee`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(p.symbol, 0, 0);
+                ctx.restore();
+            });
+        }
+        
+        // --- UPDATE & GAME LOGIC ---
+        function generatePipeSet() {
+            const pipeY = Math.random() * (canvas.height - gap - 400) + 200;
+            const newPipe = { x: canvas.width, y: pipeY, scored: false };
+            collectibleCoins.push({ x: canvas.width + pipeWidth / 2, y: pipeY + gap / 2, radius: birdWidth * 0.3 });
+            
+            if (Math.random() < 0.2) {
+                const powerUpTypes = [
+                    { type: 'shield', color: 'rgba(0, 200, 255, 0.8)', symbol: '🛡️' },
+                    { type: 'magnet', color: 'rgba(255, 200, 0, 0.8)', symbol: '🧲' },
+                    { type: 'score_boost', color: 'rgba(255, 0, 193, 0.8)', symbol: 'x2' }
+                ];
+                const selected = powerUpTypes[Math.floor(Math.random() * powerUpTypes.length)];
+                powerUps.push({ ...selected, x: canvas.width + pipeWidth / 2, y: pipeY + gap/2 + (Math.random() > 0.5 ? gap/4 : -gap/4), radius: birdWidth * 0.4 });
+            }
+            return newPipe;
+        }
+
+        function updateHud() {
+            hudScore.textContent = score;
+            hudCoins.textContent = `💰 ${playerData.coins + coinsThisRun}`;
+            hudLives.innerHTML = '';
+            for(let i=0; i < lives; i++) { hudLives.innerHTML += '<span class="heart">❤</span>'; }
+        }
+        
+        function updateEffects() {
+            if (activeEffects.scoreMultiplierTimer > 0) {
+                activeEffects.scoreMultiplierTimer--;
+                if (activeEffects.scoreMultiplierTimer === 0) activeEffects.scoreMultiplier = (playerData.selectedCharacter === 'fenix') ? 2 : 1;
+            }
+            if (activeEffects.magnetTimer > 0) {
+                activeEffects.magnetTimer--;
+                if (activeEffects.magnetTimer === 0) activeEffects.magnet = playerData.selectedCharacter === 'sylva';
+            }
+            if(activeEffects.phaseCooldown > 0) activeEffects.phaseCooldown--;
+            if(activeEffects.isPhasing && activeEffects.phaseCooldown <= PHASE_COOLDOWN_MAX - 120) activeEffects.isPhasing = false; // 2s duration
+            
+            updatePowerupHud();
+        }
+        
+        function updatePowerupHud() {
+            powerupHud.innerHTML = '';
+            if (activeEffects.shield) { powerupHud.innerHTML += `<div class="powerup-icon" style="border-color: var(--primary-glow)">🛡️</div>`; }
+            if (activeEffects.magnetTimer > 0) { powerupHud.innerHTML += `<div class="powerup-icon" style="border-color: yellow">🧲</div>`; }
+            if (activeEffects.scoreMultiplierTimer > 0) { powerupHud.innerHTML += `<div class="powerup-icon" style="border-color: var(--secondary-glow)">x${activeEffects.scoreMultiplier}</div>`; }
+            if (playerData.selectedCharacter === 'sombra') {
+                const cooldownPercent = (activeEffects.phaseCooldown / PHASE_COOLDOWN_MAX) * 100;
+                const color = activeEffects.phaseCooldown > 0 ? '#555' : 'var(--solana-glow)';
+                const iconHtml = `<div class="powerup-icon" style="border-color: ${color}; cursor: ${activeEffects.phaseCooldown > 0 ? 'not-allowed' : 'pointer'}" onclick="usePhaseAbility()">
+                    F <div class="cooldown" style="height: ${cooldownPercent}%"></div>
+                </div>`;
+                powerupHud.innerHTML += iconHtml;
+            }
+        }
+        
+        function startGame() {
+            gameInit();
+            showScreen('game');
+            gameLoop();
+        }
+
+        function gameLoop() {
+            if (gameState === 'playing') {
+                updateEffects();
+                bird.velocity += gravity; bird.y += bird.velocity;
+                bird.angle = Math.min(Math.PI / 6, bird.velocity * 0.05);
+
+                if (bird.y > canvas.height - birdHeight/2 || bird.y < birdHeight/2) handleCollision();
+
+                pipes.forEach(p => {
+                    p.x -= pipeSpeed;
+                    const collision = bird.x + birdWidth/2 > p.x && bird.x - birdWidth/2 < p.x + pipeWidth && (bird.y-birdHeight/2 < p.y || bird.y+birdHeight/2 > p.y + gap);
+                    if (collision) handleCollision();
+                    if (p.x + pipeWidth < bird.x && !p.scored) {
+                        p.scored = true; score += activeEffects.scoreMultiplier; updateHud();
+                        createParticles(bird.x + birdWidth, bird.y, '#00f2ff', 15, 6, 5);
+                    }
+                });
+
+                 for (let i = collectibleCoins.length - 1; i >= 0; i--) {
+                    const coin = collectibleCoins[i]; coin.x -= pipeSpeed;
+                    let dx = bird.x - coin.x; let dy = bird.y - coin.y;
+                    let distance = Math.sqrt(dx*dx + dy*dy);
+                    if (activeEffects.magnet && distance < birdWidth * 4) {
+                        coin.x += dx/distance * pipeSpeed * 1.5;
+                        coin.y += dy/distance * pipeSpeed * 1.5;
+                    }
+                     if (distance < birdWidth/2 + coin.radius) {
+                         coinsThisRun++; updateHud(); createParticles(coin.x, coin.y, 'gold', 20, 8, 6); collectibleCoins.splice(i, 1);
+                     } else if (coin.x < -coin.radius) {
+                         collectibleCoins.splice(i,1);
+                     }
+                }
+
+                for (let i = powerUps.length - 1; i >= 0; i--) {
+                    const p = powerUps[i]; p.x -= pipeSpeed;
+                    const dist = Math.sqrt(Math.pow(bird.x - p.x, 2) + Math.pow(bird.y - p.y, 2));
+                    if (dist < birdWidth / 2 + p.radius) {
+                        activatePowerUp(p.type); powerUps.splice(i, 1);
+                    } else if (p.x < -p.radius) { powerUps.splice(i, 1); }
+                }
+                
+                if (pipes[0] && pipes[0].x + pipeWidth < 0) pipes.shift();
+                if (pipes.length === 0 || pipes[pipes.length - 1].x < canvas.width - (350 * (pipeSpeed / 3.5))) {
+                    pipes.push(generatePipeSet());
+                }
+                
+                drawBackground(); drawPipes(); drawCoins(); drawPowerUps(); drawBird(); handleParticles();
+                animationFrameId = requestAnimationFrame(gameLoop);
+            } else if (gameState === 'dying') {
+                bird.velocity += gravity * 1.5; bird.y += bird.velocity;
+                drawBackground(); drawPipes(); drawCoins(); drawPowerUps(); drawBird(); handleParticles();
+                ctx.fillStyle = `rgba(255, 255, 255, ${Math.random() * 0.2})`;
+                for (let i = 0; i < 50; i++) {
+                    ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, Math.random() * canvas.width * 0.2, Math.random() * 2);
+                }
+                animationFrameId = requestAnimationFrame(gameLoop);
+            }
+        }
+        
+        function activatePowerUp(type) {
+             createParticles(bird.x, bird.y, '#fff', 30, 8, 7);
+             if (type === 'shield') activeEffects.shield = true;
+             if (type === 'magnet' && !activeEffects.magnet) { activeEffects.magnet = true; activeEffects.magnetTimer = 600; } // 10s
+             if (type === 'score_boost') {
+                const baseMultiplier = (playerData.selectedCharacter === 'fenix') ? 2 : 1;
+                activeEffects.scoreMultiplier = baseMultiplier * 2;
+                activeEffects.scoreMultiplierTimer = 600; 
+            } // 10s
+             updatePowerupHud();
+        }
+
+        function handleCollision() {
+            if (gameState !== 'playing' || activeEffects.isPhasing) return;
+            
+            if (activeEffects.shield) {
+                activeEffects.shield = false;
+                createParticles(bird.x, bird.y, 'rgba(0, 200, 255, 1)', 50, 10, 8);
+                updatePowerupHud();
+                return;
+            }
+
+            cancelAnimationFrame(animationFrameId);
+            gameState = 'hit'; lives--; updateHud();
+            createParticles(bird.x, bird.y, 'rgba(255, 51, 51, 0.8)', 40, 9, 8);
+            gameContainer.style.transform = `translate(${Math.random() > 0.5 ? 8 : -8}px, ${Math.random() > 0.5 ? 8 : -8}px)`;
+            document.body.style.backgroundColor = 'var(--danger-glow)';
+            setTimeout(() => { gameContainer.style.transform = 'translate(0,0)'; document.body.style.backgroundColor = 'var(--dark-bg)'; }, 100);
+
+            if (lives <= 0) {
+                deathAnimation();
+            } else {
+                setTimeout(() => {
+                    bird.y = canvas.height / 2; bird.velocity = 0; bird.angle = 0;
+                    pipes = []; collectibleCoins = []; powerUps = [];
+                    pipes.push(generatePipeSet());
+                    gameState = 'playing'; gameLoop();
+                }, 1500);
+            }
+        }
+        
+        function deathAnimation() {
+            gameState = 'dying';
+            animationFrameId = requestAnimationFrame(gameLoop);
+            setTimeout(gameOver, 2000);
+        }
+
+        function gameOver() {
+            if (gameState === 'gameOver') return;
+            gameState = 'gameOver';
+            cancelAnimationFrame(animationFrameId);
+            finalScoreDisplay.textContent = score; coinsEarnedDisplay.textContent = coinsThisRun;
+            playerData.coins += coinsThisRun;
+            playerData.totalScore += score;
+            savePlayerData();
+            updateAllDisplays();
+            setTimeout(() => showScreen('game-over-screen'), 200);
+        }
+        
+        function usePhaseAbility() {
+            if(playerData.selectedCharacter === 'sombra' && activeEffects.phaseCooldown === 0 && gameState === 'playing') {
+                activeEffects.isPhasing = true;
+                activeEffects.phaseCooldown = PHASE_COOLDOWN_MAX;
+                createParticles(bird.x, bird.y, 'rgba(153, 69, 255, 0.8)', 30, 10, 0);
+                updatePowerupHud();
+            }
+        }
+        
+        // --- UI Rendering & Handling ---
+        function renderShop() {
+            shopGrid.innerHTML = '';
+            characters.forEach(char => {
+                const isUnlocked = playerData.unlockedCharacters.includes(char.id);
+                const isSelected = playerData.selectedCharacter === char.id;
+                const card = document.createElement('div');
+                card.className = `character-card ${isSelected ? 'selected' : ''}`;
+                let buttonHtml;
+                if (isSelected) { buttonHtml = `<button class="shop-btn selected" disabled>Seleccionado</button>`; }
+                else if (isUnlocked) { buttonHtml = `<button class="shop-btn select" data-id="${char.id}">Seleccionar</button>`; }
+                else {
+                    const canAfford = playerData.coins >= char.price;
+                    if (canAfford) { buttonHtml = `<button class="shop-btn buy" data-id="${char.id}" data-price="${char.price}">${char.price} 💰 Comprar</button>`; }
+                    else { buttonHtml = `<button class="shop-btn" data-id="${char.id}" data-price="${char.price}" disabled>${char.price} 💰</button>`; }
+                }
+                card.innerHTML = `<img src="${char.src}" alt="${char.name}"><p class="char-name">${char.name}</p><p class="ability-desc"><strong>${char.ability}:</strong> ${char.description}</p>${buttonHtml}`;
+                shopGrid.appendChild(card);
+            });
+        }
+        
+        function handleShopInteraction(e) {
+            const target = e.target;
+            if (!target.matches('button.shop-btn')) return;
+            const id = target.dataset.id;
+            if (target.classList.contains('buy')) {
+                const price = parseInt(target.dataset.price);
+                if (playerData.coins >= price) {
+                    playerData.coins -= price;
+                    playerData.unlockedCharacters.push(id);
+                    playerData.selectedCharacter = id;
+                    savePlayerData();
+                    updateAllDisplays();
+                    renderShop();
+                }
+            } else if (target.classList.contains('select')) {
+                playerData.selectedCharacter = id;
+                savePlayerData();
+                renderShop();
+            }
+        }
+
+        function renderReferralScreen() {
+            referralCodeDisplay.textContent = playerData.referralCode;
+            copyFeedback.textContent = '';
+            referralInput.value = '';
+            if (playerData.usedReferral) {
+                referralInput.disabled = true;
+                referralInput.placeholder = "Código ya canjeado";
+                submitReferralButton.disabled = true;
+            } else {
+                 referralInput.disabled = false;
+                referralInput.placeholder = "ABC-123";
+                submitReferralButton.disabled = false;
+            }
+        }
+
+        function renderWithdrawScreen() {
+            withdrawSolBalance.textContent = `${playerData.solanaBalance.toFixed(6)} SOL`;
+            withdrawAmountInput.value = '';
+            withdrawAddressInput.value = '';
+            withdrawAmountInput.max = playerData.solanaBalance;
+        }
+
+        function updateAllDisplays() {
+            menuCoinsDisplay.textContent = `${playerData.coins} 💰`;
+            shopCoinsDisplay.textContent = playerData.coins;
+            balancePointsDisplay.textContent = playerData.totalScore;
+            balanceSolanaDisplay.textContent = `${playerData.solanaBalance.toFixed(6)} SOL`;
+        }
+        function renderSwapScreen() {
+             swapPointsBalanceDisplay.textContent = playerData.totalScore;
+            swapInput.value = '';
+            swapInput.max = playerData.totalScore;
+            swapOutput.textContent = '0.0000 SOL';
+        }
+        
+        // --- Event Listeners ---
+        window.addEventListener('resize', resizeCanvas);
+        document.addEventListener('keydown', (e) => { 
+            if ((e.code === 'Space' || e.code === 'ArrowUp') && gameState === 'playing') jump();
+            if (e.code === 'KeyF') usePhaseAbility();
+        });
+        gameContainer.addEventListener('mousedown', () => { if (gameState === 'playing') jump(); });
+        gameContainer.addEventListener('touchstart', (e) => { if (gameState === 'playing') { e.preventDefault(); jump(); } });
+        
+        playButton.onclick = (e) => { e.stopPropagation(); startGame(); };
+        restartButton.onclick = (e) => { e.stopPropagation(); startGame(); };
+        backToMenuButton.onclick = (e) => { e.stopPropagation(); showScreen('main-menu'); };
+        shopButton.onclick = (e) => { e.stopPropagation(); showScreen('shop-screen'); };
+        shopBackButton.onclick = (e) => { e.stopPropagation(); showScreen('main-menu'); };
+        swapButton.onclick = (e) => { e.stopPropagation(); showScreen('swap-screen'); };
+        swapBackButton.onclick = (e) => { e.stopPropagation(); showScreen('main-menu'); };
+        referralButton.onclick = (e) => { e.stopPropagation(); showScreen('referral-screen'); };
+        referralBackButton.onclick = (e) => { e.stopPropagation(); showScreen('main-menu'); };
+        withdrawButton.onclick = (e) => { e.stopPropagation(); showScreen('withdraw-screen'); };
+        withdrawBackButton.onclick = (e) => { e.stopPropagation(); showScreen('main-menu'); };
+        shopGrid.addEventListener('click', (e) => { e.stopPropagation(); handleShopInteraction(e); });
+
+        referralCodeDisplay.onclick = (e) => {
+            navigator.clipboard.writeText(playerData.referralCode).then(() => {
+                copyFeedback.textContent = '¡Copiado!';
+                setTimeout(() => copyFeedback.textContent = '', 2000);
+            });
+        };
+        submitReferralButton.onclick = (e) => {
+            e.stopPropagation();
+            const inputCode = referralInput.value.trim().toUpperCase();
+            if (inputCode && !playerData.usedReferral && inputCode !== playerData.referralCode) {
+                // In a real app, you'd validate this against a server. Here we just give the reward.
+                playerData.coins += 100;
+                playerData.usedReferral = true;
+                savePlayerData();
+                updateAllDisplays();
+                renderReferralScreen();
+                alert('¡Código canjeado! Has ganado 100 monedas.');
+            } else {
+                alert('Código inválido o ya has usado uno.');
+            }
+        };
+
+        swapInput.addEventListener('input', () => {
+            const points = parseInt(swapInput.value) || 0;
+            if (points > playerData.totalScore) {
+                swapInput.value = playerData.totalScore;
+            }
+            const solAmount = (parseInt(swapInput.value) / 300) * 0.001;
+            swapOutput.textContent = `${solAmount.toFixed(6) || '0.0000'} SOL`;
+        });
+        
+        executeSwapButton.onclick = (e) => {
+            e.stopPropagation();
+            const pointsToSwap = parseInt(swapInput.value) || 0;
+            if (pointsToSwap > 0 && pointsToSwap <= playerData.totalScore && pointsToSwap >= 300) {
+                playerData.totalScore -= pointsToSwap;
+                const solToAdd = (pointsToSwap / 300) * 0.001;
+                playerData.solanaBalance += solToAdd;
+                savePlayerData();
+                updateAllDisplays();
+                renderSwapScreen();
+
+                executeSwapButton.textContent = "¡Hecho!";
+                executeSwapButton.style.backgroundColor = 'var(--solana-green)';
+                setTimeout(() => {
+                    executeSwapButton.textContent = "Realizar Swap";
+                    executeSwapButton.style.backgroundColor = 'transparent';
+                }, 1500);
+            } else {
+                alert('Debes intercambiar al menos 300 puntos y tener suficientes fondos.');
+            }
+        };
+
+        executeWithdrawButton.onclick = (e) => {
+            e.stopPropagation();
+            const amount = parseFloat(withdrawAmountInput.value);
+            const address = withdrawAddressInput.value.trim();
+
+            if (!address) {
+                alert('Por favor, introduce una dirección de billetera.');
+                return;
+            }
+            if (isNaN(amount) || amount <= 0) {
+                alert('Por favor, introduce un monto válido para retirar.');
+                return;
+            }
+            if (amount > playerData.solanaBalance) {
+                alert('No tienes suficientes fondos para realizar este retiro.');
+                return;
+            }
+
+            playerData.solanaBalance -= amount;
+            savePlayerData();
+            updateAllDisplays();
+            renderWithdrawScreen();
+
+            alert(`Retiro de ${amount.toFixed(6)} SOL a la dirección ${address} procesado.\n(Esto es una simulación, no se han enviado fondos reales).`);
+        };
+        
+        // --- Init ---
+        function init() { 
+            loadPlayerData();
+            updateAllDisplays();
+            resizeCanvas();
+            showScreen('main-menu');
+         }
+        preloadImages(init);
+    </script>
+</body>
+</html>
+
